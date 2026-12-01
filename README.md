@@ -6,6 +6,9 @@ See technical details about development and testing [here](docs/README.md).
 
 See Release Notes [here](docs/framework/ReleaseNotes.md).
 
+## Credits
+See who designed, built and contributed to the building block [here](CREDITS.md).
+
 ## Design Document
 See the design document [here](docs/design-document.md).
 

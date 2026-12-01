@@ -184,7 +184,7 @@ class HexagonMap extends WordMap {
 
         this._boldNode(centerNodeId);
 
-        logo.initCustomLogo(this, 'headai');
+        logo.initLogoFromProperties(this);
 
         //if (defaultCamera === true) centerMap(this);
         if (showZoomButtons === true) this.addZoomButtons();
