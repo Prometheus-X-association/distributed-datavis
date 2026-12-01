@@ -38,6 +38,7 @@ classDiagram
         uniqueName
         initialPosition
         hideLegend
+        logo : Dictionary
     }
 
     class SvgComponent {

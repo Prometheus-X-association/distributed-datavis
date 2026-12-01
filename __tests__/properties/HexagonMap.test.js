@@ -40,6 +40,7 @@ function main() {
         colorScale: ['Linear'],
         actionOnClick: ['Abc'],
         hideLegend: 'TrueA',
+        logo: 'Abc',
 
         // WordMap
         enableZoom: 0,
@@ -74,7 +75,8 @@ function main() {
         const propName = propNames[i];
         if (exceptions.includes(propName)) continue;
         const defaultValue = defaultProps[propName];
-        const currentValue = currentProps[propName];
+        // Copy dictionaries: they are merged in place by later setProperties() calls, before the tests run
+        const currentValue = isDictionary(currentProps[propName]) ? { ...currentProps[propName] } : currentProps[propName];
 
         if (Array.isArray(defaultValue) || isDictionary(defaultValue)) {
             test(`Property ${propName} must have default value`, () => { expect(currentValue).toEqual(defaultValue) });
@@ -104,6 +106,7 @@ function main() {
         colorScale: 'pow',
         actionOnClick: 'remove',
         hideLegend: true,
+        logo: { imageUrl: 'https://example.org/logo.png', text: '© Example' },
 
         // WordMap
         hideNumber: true,

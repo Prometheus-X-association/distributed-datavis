@@ -26,6 +26,9 @@ class SvgVisualization extends SvgComponent {
         initialPosition: [0, 0],
         hideLegend: false,
         legends: [],
+        // Optional attribution drawn in the bottom-right corner: { imageUrl, text }.
+        // Empty by default: no logo is drawn and no external image is requested.
+        logo: {},
     }
 
     static rulesProperties = {
@@ -41,6 +44,7 @@ class SvgVisualization extends SvgComponent {
         actionOnClick: {type:'string'},
         hideLegend: {type:'boolean'},
         legends: {type:'dictionary', subtype:'string'},
+        logo: {type:'dictionary', subtype:'string'},
     }
 
     defineSetters(){
