@@ -1,7 +1,7 @@
 {
   "name": "ptx-ddv",
   "type": "module",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "license": "MIT",
   "devDependencies": {
     "axios": "^1.7.9",

@@ -2,6 +2,9 @@
 
 # Release Notes
 
+v0.5.3
+* Minor improvements in dependency vulns and in nginx configuration.
+
 v0.5.2
 * Improved containerization and automated tests.
 * Added documentation files (MAINTAINERS, SECURITY)
