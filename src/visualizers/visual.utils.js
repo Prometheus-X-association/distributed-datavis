@@ -19,15 +19,8 @@ function getSplittedText(text, width, textObject) {
                 tspan.text('');
             }
             if (getComputedTextLength(tspan) > width && line.length === 1) {   // Only one word
-                var length = word.length;
-                var i = length - 1;
                 line.pop();
-                do {
-                    var subWord = line.join(' ') + ' ' + word.substring(0, i) + '-';
-                    var remain = word.substring(i, length);
-                    tspan.text(subWord);
-                    i--;
-                } while (getComputedTextLength(tspan) > width && i > 0);
+                const { subWord, remain } = hyphenateWord(word, width, tspan);
                 words.push(remain);
                 splittedText.push(subWord);
                 line = [];
@@ -46,6 +39,20 @@ function getComputedTextLength(selection){
     const text = selection.node().textContent;
     const charWidth = 7;
     return (text || "").length * charWidth;
+}
+
+function hyphenateWord(word, width, tspan) {
+    const length = word.length;
+    let i = length - 1;
+    let subWord;
+    let remain;
+    do {
+        subWord = ' ' + word.substring(0, i) + '-';
+        remain = word.substring(i, length);
+        tspan.text(subWord);
+        i--;
+    } while (getComputedTextLength(tspan) > width && i > 0);
+    return { subWord, remain };
 }
 
 function wrapLines(text, width) {
@@ -78,15 +85,8 @@ function wrapLines(text, width) {
                         .attr("dy", lineHeight + "em").text(word);
                 }
                 if (getComputedTextLength(tspan) > width && line.length === 1) {   // Only one word
-                    var length = word.length;
-                    var i = length - 1;
                     line.pop();
-                    do {
-                        var subWord = line.join(' ') + ' ' + word.substring(0, i) + '-';
-                        var remain = word.substring(i, length);
-                        tspan.text(subWord);
-                        i--;
-                    } while (getComputedTextLength(tspan) > width && i > 0);
+                    const { remain } = hyphenateWord(word, width, tspan);
                     words.push(remain);
                     line = [];
                     tspan = text.append("tspan")

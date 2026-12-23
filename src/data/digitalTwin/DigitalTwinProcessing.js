@@ -182,24 +182,8 @@ function removeIdsFromMindMap(json, idsToRemove){
     if (!Array.isArray(nodes)) return {nodes,edges};
     if (!Array.isArray(edges)) return {nodes,edges};
 
-    const newNodes = [];
-    const newEdges = [];
-
-    for (let i = 0; i < nodes.length; i++) {
-        const node = nodes[i];
-        const id = node.id;
-        if (idsToRemove.includes(id)) continue;
-        newNodes.push(node);
-    }
-
-    for (let i = 0; i < edges.length; i++) {
-        const edge = edges[i];
-        const from = edge.from;
-        const to = edge.to;
-        if (idsToRemove.includes(from)) continue;
-        if (idsToRemove.includes(to)) continue;
-        newEdges.push(edge);
-    }
+    const newNodes = nodes.filter((node) => !idsToRemove.includes(node.id));
+    const newEdges = edges.filter((edge) => !idsToRemove.includes(edge.from) && !idsToRemove.includes(edge.to));
 
     if (json.data && json.data.nodes) json.data.nodes = newNodes;
     if (json.nodes) json.nodes = newNodes;

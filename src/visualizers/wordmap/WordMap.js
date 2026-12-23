@@ -184,7 +184,8 @@ class WordMap extends SvgVisualization {
             var color = Math.floor(Math.random() * 16777216).toString(16);
             var color = '#000000'.slice(0, - color.length) + color;
             colors.push(color);
-        } if (!groupAlreadyRegistered) {
+        }
+        if (!groupAlreadyRegistered) {
             this._groupToColorIndex[group] = index;
         }
         const colorIndex = this._groupToColorIndex[group];

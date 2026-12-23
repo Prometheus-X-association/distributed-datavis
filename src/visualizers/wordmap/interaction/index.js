@@ -16,6 +16,9 @@ const MAIN_MENU_BUTTONS = [
 ];
 
 const DOWNLOAD_MENU_BUTTONS = ['downloadPngButton','hideDownloadMenuButton','downloadSvgButton'];
+const BUTTON_SIZE = 35;
+const BUTTON_GAP = 10;
+const BUTTON_STEP = BUTTON_SIZE + BUTTON_GAP;
 
 
 function removeDictFromList(list, key, value){
@@ -111,12 +114,11 @@ function getButtonDetails(plot){
     if (!hasTimeSeries) removeDictFromList(detailsMainButtons, 'id','showValuesButton');
     if (!hasRelations) removeDictFromList(detailsMainButtons, 'id','showRelationsButton');
 
-    var y = 1;
+    const maxRows = Math.max(1, Math.floor(plot.properties.height / BUTTON_STEP));
     for (let i = 0; i < detailsMainButtons.length; i++) {
         const element = detailsMainButtons[i];
-        element.x = 1;
-        element.y = y;
-        y+=1;
+        element.x = Math.floor(i / maxRows) + 1;
+        element.y = i % maxRows + 1;
     }
 
     var details = [
@@ -239,11 +241,9 @@ function _initializeButton(plot, buttonInfo){
 
     const svg = plot.getComponents().outerSVG;
 
-    var buttonWidth = 35;
-    var buttonHeight = 35;
+    var buttonWidth = BUTTON_SIZE;
+    var buttonHeight = BUTTON_SIZE;
 
-    const xPadding = 10;
-    const yPadding = 10;
     const plotHeight = plot.properties.height;
     const FONT_SIZE_BUTTON = '23px';
 
@@ -257,8 +257,8 @@ function _initializeButton(plot, buttonInfo){
         var buttonWidth = width;
     }
 
-    const xButton = xPadding + (x-1)*(buttonWidth + xPadding) ;
-    const yButton = plotHeight - y*(buttonHeight + yPadding);
+    const xButton = BUTTON_GAP + (x-1)*(buttonWidth + BUTTON_GAP);
+    const yButton = plotHeight - y * BUTTON_STEP;
 
     const button = svg.selectAll('svg#' + id).data([null]).enter()
     .append('svg').attr('id',id)
@@ -338,7 +338,7 @@ function initializeButtons(plot){
         _initializeButton(plot, buttonInfo);
     });
 
-    _initSearchBox(plot);
+    _initSearchBox(plot, Math.max(...buttonDetails.map(button => button.x)));
     _highlightActionButton(plot);
 
     hideButtons(plot, DOWNLOAD_MENU_BUTTONS, 0);
@@ -402,22 +402,18 @@ function hideSearchBox(plot){
     plot.properties.mouseOver = true;
 }
 
-function _initSearchBox(plot){
+function _initSearchBox(plot, columns){
     const outerSVG = plot.getComponents().outerSVG;
 
-    const buttonSize = 35;
-    const xPadding = 10;
-    const yPadding = 10;
-    const height = plot.properties.height;
-    const yBox = height - buttonSize - yPadding;
-    const xBox = xPadding + 1 * (buttonSize + xPadding);
+    const yBox = plot.properties.height - BUTTON_STEP;
+    const xBox = BUTTON_GAP + columns * BUTTON_STEP;
 
 
     const foreignObject = outerSVG.selectAll('foreignObject#searchBox')
     .data([null]).enter()
     .append('foreignObject')
     .attr('id','searchBox')
-    .attr('height', buttonSize)
+    .attr('height', BUTTON_SIZE)
     .attr('width',100)
     .attr('x',xBox)
     .attr('y',yBox);

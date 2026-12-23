@@ -178,8 +178,9 @@ class HexagonMap extends WordMap {
 
         this.#drawBorders(svg, hexaRadius);
 
-        if (enableTooltip) {
-            this.tooltip.getComponents()?.div?.raise();
+        if (enableTooltip && this.tooltip) {
+            this.tooltip.hide();
+            this.tooltip.attachOnSelection(container);
         }
 
         this._boldNode(centerNodeId);

@@ -4,8 +4,6 @@ const { mergeDictionaries, removeDictionaryKeys, cleanDictionary  } = Properties
 
 class ObjectWithProperties {
     #properties = null;
-
-    set properties(p){}
     
     get properties(){return this.getProperties();}
     

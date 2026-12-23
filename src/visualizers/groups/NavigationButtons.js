@@ -33,7 +33,6 @@ class NavigationButtons extends SvgComponent{
      */
     draw(buttonTitles){
         super.draw(buttonTitles);
-        this.clean();
         const buttonsData = [];
 
         const { width , buttonSize , buttonMargin } = this.properties;
@@ -58,15 +57,14 @@ class NavigationButtons extends SvgComponent{
             linesData.push(data);
         }
         
-        const thisPlot = this;
+        const activate = (event, d) => this.properties.onClick(d.index);
 
         const r = buttonSize / 2;
         const yPos = r + buttonMargin;
 
         const buttonsSVG = container;
 
-        buttonsSVG.selectAll('line').data(linesData).enter()
-        .append('line')
+        buttonsSVG.selectAll('line').data(linesData).join('line').lower()
         .attr('x1', d => d.x1)
         .attr('x2', d => d.x2)
         .attr('y1', yPos)
@@ -74,37 +72,41 @@ class NavigationButtons extends SvgComponent{
         .attr('stroke','gray')
         .attr('stroke-dasharray',7);
 
-        buttonsSVG.selectAll('circle').data(buttonsData).enter()
-        .append('circle')
+        buttonsSVG.selectAll('circle').data(buttonsData).join('circle')
         .attr('r', r)
         .attr('cy', yPos)
         .attr('cx', d => d.x)
         .attr('index', d => d.index)
+        .attr('tabindex', 0)
+        .attr('role', 'button')
+        .attr('aria-label', d => d.title || `View ${d.index + 1}`)
         .style('cursor','pointer')
-        .on('click', (action,data)=>{
-            const index = data.index;
-            this.properties.onClick(index);
+        .on('click', activate)
+        .on('keydown', (event, d) => {
+            if (event.key !== 'Enter' && event.key !== ' ') return;
+            event.preventDefault();
+            if (!event.repeat) activate(event, d);
         });
 
         const BUTTON_TITLE_WIDTH = 150;
         const BUTTON_TITLE_HEIGHT = 30;
 
-        const titles = buttonsSVG.selectAll('svg.buttonTitle').data(buttonsData).enter()
-        .append('svg')
+        const titles = buttonsSVG.selectAll('svg.buttonTitle').data(buttonsData).join('svg')
         .attr('class','buttonTitle')
         .attr('width', BUTTON_TITLE_WIDTH)
         .attr('height', BUTTON_TITLE_HEIGHT)
         .attr('x', d => d.x - BUTTON_TITLE_WIDTH/2)
         .attr('y', d => yPos + r);
         
-        titles.append('text')
+        titles.selectAll('text').data(d => [d]).join('text')
         .attr('y','50%')
         .attr('x','50%')
         .attr('dominant-baseline','middle')
         .attr('text-anchor','middle')
+        .style('cursor','pointer')
+        .on('click', activate)
         .text( d => d.title);
-        
-        buttonsSVG.selectAll('svg.text').data(buttonsData)
+
         this._refreshComponents();
     }
 
@@ -119,6 +121,7 @@ class NavigationButtons extends SvgComponent{
         .attr('stroke',null);
 
         const { activeIndex } = this.properties;
+        buttons.attr('aria-pressed', d => d.index === activeIndex);
 
         if (activeIndex < 0) return;
 
