@@ -38,8 +38,6 @@ class VisualizationSeries extends Component {
         this.rules = rules;
         this._initButtons();
         this._initVisuals();
-        const nVisuals = this.rules.visuals.length;
-        if (nVisuals > 0) this.draw(0);
     }
 
     _calculateButtonProperties(){
@@ -175,7 +173,7 @@ class VisualizationSeries extends Component {
         title.style('height', titleHeight + subtitleHeight)
             .select('p.visualMainTitle')
             .text(visualTitle)
-            .style('font-size', titleFontSize)
+            .style('font-size', Math.min(titleFontSize, width * 0.07) + 'px')
             .style('margin',0);
 
         title.select('p.visualSubtitle')
@@ -196,7 +194,49 @@ class VisualizationSeries extends Component {
         this.navigationButtons.refresh();
     }
 
-    async draw(index){
+    #pending = null;
+    #builds = new Map();
+
+    render(){
+        if (this.data == null && this.visuals.length && !this.#pending) {
+            this.draw(0);
+        }
+        return super.render();
+    }
+
+    refresh(){
+        return this.draw(this.#pending?.index ?? this.getData());
+    }
+
+    draw(index){
+        if (index == null && this.data == null && this.visuals.length) {
+            index = this.#pending?.index ?? 0;
+        }
+        if (this.#pending && this.#pending.index === index) {
+            return this.#pending.promise;
+        }
+
+        const request = { index };
+        this.#pending = request;
+        this.error = null;
+        this.components.activeVisual.select('p.loadError').remove();
+        request.promise = this.#draw(index, request);
+        const clearPending = () => {
+            if (this.#pending === request) this.#pending = null;
+        };
+        request.promise.then(clearPending, error => {
+            if (this.#pending !== request) return;
+            clearPending();
+            this.error = error;
+            this.components.title.select('p').text('');
+            this.components.activeVisual.append('p')
+                .attr('class', 'loadError').attr('role', 'alert')
+                .text('Loading failed. Select again to retry.');
+        });
+        return request.promise;
+    }
+
+    async #draw(index, request){
         super.draw(null);
         this.getActiveVisualization()?.detach(); // Detach previous visualization if exists
 
@@ -208,10 +248,15 @@ class VisualizationSeries extends Component {
             this.navigationButtons.properties.activeIndex = index;
             this.navigationButtons.refresh();
             this.components.title.select('p').text('Loading...');
-            visual = await this.buildVisualization(index);
+            // A tab can be selected again while its first load is still running.
+            if (!this.#builds.has(index)) {
+                this.#builds.set(index, this.buildVisualization(index)
+                    .finally(() => this.#builds.delete(index)));
+            }
+            visual = await this.#builds.get(index);
         }
         
-        if (visual === null) return;
+        if (visual === null || this.#pending !== request) return;
         this.data = index;
         const visualDiv = this.components.activeVisual;
         visual.attachOnSelection(visualDiv);

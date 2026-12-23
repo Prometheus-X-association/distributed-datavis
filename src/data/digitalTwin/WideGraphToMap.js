@@ -163,17 +163,7 @@ class WideGraphToMap extends GraphToMap {
         const cols = x1 - x0;
         const rows = y1 - y0;
 
-        const newMatrix = Array(rows).fill(null).map(() => Array(cols).fill(-1));
-
-        // Get Submatrix of A in that Space
-        for (var y=0; y < rows; y++){
-            for (var x=0; x < cols; x++){
-                const Ax = x0 + x;
-                const Ay = y0 + y;
-                var value = A[Ay][Ax];
-                newMatrix[y][x] = value;
-            }
-        }
+        const newMatrix = A.slice(y0, y1).map((row) => row.slice(x0, x1));
 
         // Override vallues of B over A
         for(var y=0; y < B_rows; y++){
@@ -181,9 +171,7 @@ class WideGraphToMap extends GraphToMap {
                 const Ax = padding + x;
                 const Ay = padding + y;
                 var value = B[y][x];
-                if (value == -1) continue;
-                if (Ay >= rows) continue;
-                if (Ax >= cols) continue;
+                if (value == -1 || Ay >= rows || Ax >= cols) continue;
                 newMatrix[Ay][Ax] = value;
             }
         }

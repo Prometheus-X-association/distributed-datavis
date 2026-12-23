@@ -2,6 +2,11 @@
 
 # Release Notes
 
+v0.5.4
+* Added MAINTENANCE.md
+* Fixed code quality issues reported by SonarQube
+* Fixed dependency vulnerabilities
+
 v0.5.3
 * Minor improvements in dependency vulns and in nginx configuration.
 

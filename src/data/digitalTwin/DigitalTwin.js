@@ -279,21 +279,17 @@ getNodeInfoByLabel(label)
             const node = this.getNodeInfoByLabel(label);
             if (node == null) continue;
 
-            const nodeId = node['id'];
-            const edges = this.getOriginalData().edges;
-            for (let i = 0; i < edges.length; i++) {
-                const edge = edges[i];
-                if (edge['from'] == nodeId){
-                    var neighbor = this.getNodeInfoById(edge['to']);
-                    if (neighbor == null) continue;
-                    neighbor['group'] = currentGroup;
-                    
-                } else if (edge['to'] == nodeId){
-                    var neighbor = this.getNodeInfoById(edge['from']);
-                    if (neighbor == null) continue;
-                    neighbor['group'] = currentGroup;
-                }
-            }
+            this.#assignGroupToNeighbors(node['id'], currentGroup);
+        }
+    }
+
+    #assignGroupToNeighbors(nodeId, group){
+        const { edges } = this.getOriginalData();
+        for (let i = 0; i < edges.length; i++) {
+            const { from, to } = edges[i];
+            if (from != nodeId && to != nodeId) continue;
+            const neighbor = this.getNodeInfoById(from == nodeId ? to : from);
+            if (neighbor != null) neighbor['group'] = group;
         }
     }
 
@@ -349,25 +345,29 @@ getNodeInfoByLabel(label)
     _processSources(originalData){
         const sources = originalData?.data?.sources || originalData?.sources;
         this._sources = {};
-        const allSources = this._sources;
 
         // If has latest source format skip computation
         if (Array.isArray(sources)){
             for (let i = 0; i < sources.length; i++) {
                 const sourceId = sources[i]['id'];
-                allSources[sourceId] = sources[i];
+                this._sources[sourceId] = sources[i];
             }
             return;
         }
 
         const nodes = originalData?.data?.nodes || originalData?.nodes || [];
+        this.#processNodeSources(nodes);
+    }
 
+    #processNodeSources(nodes){
         // HotFix for corrupted JSONs (BuildSignals)
         // Nodes have latest structure for sources (Array of ids) but source information is missing
-        if (nodes.length > 0 && nodes[0].sources == null) return;
-        if (nodes.length > 0 && nodes[0].sources.length > 0 && typeof(nodes[0].sources[0]) === "number") return;
+        const firstSources = nodes[0]?.sources;
+        if (firstSources == null) return;
+        if (firstSources.length > 0 && typeof(firstSources[0]) === "number") return;
         //
 
+        const allSources = this._sources;
         const sourceContentToId = {};
         var nextSourceId = 0;
 
@@ -475,14 +475,17 @@ getNodeInfoByLabel(label)
 
         var { nodes , edges } = this.getOriginalData();
 
-        const valueFilterIsActive = (filterMinValue > 0);
-        const weightFilterIsActive = (filterMinWeight > 0);
-        const groupFilterIsActive = (filterGroups.length > 0);
-        const hideNodesIsActive = (hideNodes.length > 0);
         const subgraphId = nodes.find((d)=>d.label == subgraph)?.id;
-        const subgraphIsActive = (subgraphId != null);
         const subgraphIds = this.#getRelatedIds(subgraphId, edges);
         subgraphIds.push(subgraphId);
+
+        const filters = {
+            filterMinValue, filterMinWeight, onlyCompounds, hideNodes,
+            groupFilterIsActive: filterGroups.length > 0,
+            subgraphIsActive: subgraphId != null,
+            subgraphIds,
+            groups: new Set(filterGroups),
+        };
 
         const filteredNodes = [];
         const filteredEdges = [];
@@ -494,26 +497,13 @@ getNodeInfoByLabel(label)
             ids: filteredIds,
         };
     
-        const groups = new Set(filterGroups);
-    
         // Filter nodes
         for (let i = 0; i < nodes.length; i++) {
             const node = nodes[i];
             DigitalTwinProcessing.normalizeNodeInfo(node);
-            const {group,id,value,label,weight} = node;
-    
-            //if (groupFilterIsActive && !groups.has(group)) continue;
-            if (groupFilterIsActive && !this.belongsToActiveGroup(group, groups)) continue;
-            if (valueFilterIsActive && value < filterMinValue) continue;
-            if (weightFilterIsActive && weight < filterMinWeight) continue;
-            if (onlyCompounds && !DigitalTwinProcessing.isCompound(label)) continue;
-            if (hideNodesIsActive && hideNodes.includes(label)) continue;
-            if (subgraphIsActive && !subgraphIds.includes(id)) continue; // Id belongs to the subgraph filter
-
-            // Filter if subgraph is active
-            
+            if (!this.#matchesNodeFilters(node, filters)) continue;
             filteredNodes.push(node);
-            filteredIds.add(id)
+            filteredIds.add(node.id);
         }
 
         // Filter edges based on final nodes
@@ -524,6 +514,17 @@ getNodeInfoByLabel(label)
         }
 
         return filteredData;
+    }
+
+    #matchesNodeFilters(node, filters){
+        const { group, id, value, label, weight } = node;
+        if (filters.groupFilterIsActive && !this.belongsToActiveGroup(group, filters.groups)) return false;
+        if (filters.filterMinValue > 0 && value < filters.filterMinValue) return false;
+        if (filters.filterMinWeight > 0 && weight < filters.filterMinWeight) return false;
+        if (filters.onlyCompounds && !DigitalTwinProcessing.isCompound(label)) return false;
+        if (filters.hideNodes.length > 0 && filters.hideNodes.includes(label)) return false;
+        if (filters.subgraphIsActive && !filters.subgraphIds.includes(id)) return false;
+        return true;
     }
 
     #getRelatedIds(id, edges){

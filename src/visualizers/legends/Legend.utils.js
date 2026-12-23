@@ -229,7 +229,14 @@ function getGroups(nodes, categoryField){
             if (!allGroups.includes(group)) allGroups.push(group)
         }
     }
-    allGroups = allGroups.sort();
+    allGroups.sort((a, b) => {
+        const x = Number(a);
+        const y = Number(b);
+        if (Number.isNaN(x) !== Number.isNaN(y)) {
+            return Number.isNaN(x) ? 1 : -1;
+        }
+        return x - y || String(a).localeCompare(String(b));
+    });
     return allGroups;
 }
 

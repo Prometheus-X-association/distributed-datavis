@@ -26,9 +26,13 @@ function showSourceData(plot, nodeId, page){
 
     for (let i = 0; i < sourcesCurrentPage.length; i++) {
         const source = sourcesCurrentPage[i];
-        const url = source.url;
+        const url = source.url?.trim();
         const title = String(i+1+startIndex) + ") " +  source.title;
-        plot.tooltip.addLink(url,title);
+        if (!url || (url === source.title && !URL.canParse(url))) {
+            plot.tooltip.addLine(title);
+        } else {
+            plot.tooltip.addLink(url, title);
+        }
     }
 
     const tooltipText = plot.tooltip.getComponents().text;

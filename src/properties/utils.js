@@ -94,14 +94,7 @@ function normalizeValue(type, value) {
             if (!isString) return null;
             return String(value);
         case 'boolean':
-            if (isBoolean) return value;
-            if (isString) {
-                value = value.toLowerCase();
-                if (value === 'true') return true;
-                if (value === 'false') return false;
-                return null;
-            }
-            return null;
+            return normalizeToBoolean(value);
         case 'array':
             return normalizeToArray(value);
         default:
@@ -159,6 +152,15 @@ function normalizePropertyValue(type, value) {
         default:
             return null;
     }
+}
+
+function normalizeToBoolean(value) {
+    if (typeof (value) === 'boolean') return value;
+    if (typeof (value) !== 'string') return null;
+    const lower = value.toLowerCase();
+    if (lower === 'true') return true;
+    if (lower === 'false') return false;
+    return null;
 }
 
 function normalizeToArray(value) {

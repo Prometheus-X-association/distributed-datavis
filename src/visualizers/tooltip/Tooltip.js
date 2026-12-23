@@ -139,6 +139,25 @@ class Tooltip extends SvgVisualization {
 
     move(x, y) {
         const { mainContainer } = this.getComponents();
+        const layer = mainContainer.node().parentNode;
+        const viewport = layer?.ownerSVGElement;
+        const matrix = layer?.getCTM?.();
+        if (viewport && matrix?.a > 0 && matrix.d > 0) {
+            // Convert the visible map bounds to coordinates in the zoomed layer.
+            const left = -matrix.e / matrix.a;
+            const top = -matrix.f / matrix.d;
+            const width = viewport.width.baseVal.value / matrix.a;
+            const height = viewport.height.baseVal.value / matrix.d;
+            const scale = Math.min(1, 1 / matrix.a, width / this.properties.width, height / this.properties.height);
+            const tooltipWidth = this.properties.width * scale;
+            const tooltipHeight = this.properties.height * scale;
+            mainContainer.attr('width', tooltipWidth).attr('height', tooltipHeight);
+            if (x !== null) x = Math.max(left, Math.min(x, left + width - tooltipWidth));
+            if (y !== null) {
+                const anchor = Number(y) + this.properties.height;
+                y = Math.max(top, Math.min(anchor, top + height) - tooltipHeight);
+            }
+        }
         if (x !== null) mainContainer.attr('x', x);
         if (y !== null) mainContainer.attr('y', y);
     }
@@ -150,7 +169,7 @@ class Tooltip extends SvgVisualization {
     }
 
     // Custom Steps After hidding
-    _hideAux() { }
+    _hideAux() { /* Intentionally empty default hook; overridden via executeFunctionAfterHide */ }
 
     executeFunctionAfterHide(func) {
         if (typeof (func) != 'function') return;
@@ -165,7 +184,7 @@ class Tooltip extends SvgVisualization {
     }
 
     // Custom Steps After Showing
-    _showAux() { }
+    _showAux() { /* Intentionally empty default hook; overridden via executeFunctionAfterShowing */ }
 
     executeFunctionAfterShowing(func) {
         if (typeof (func) != 'function') return;
