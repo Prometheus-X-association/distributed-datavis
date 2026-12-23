@@ -1,0 +1,263 @@
+<!--
+  DS4Skills Rulebook demo - DS4S-AI-11 (Auditability & View Reproducibility)
+
+  1. Host: renders an AI output with DDV and stores the active rules.json and the
+     output payload as an evidence record (SHA-256 of rules, payload and rendered view).
+  2. Reviewer: "Audit Replay" reloads the stored rules.json + payload into DDV,
+     regenerates the view and verifies it is identical to what the user saw.
+
+  Note: no <!DOCTYPE> on purpose. Like the pages in test/, DDV v0.5.x expects
+  quirks mode (unitless sizes and the subtitle selector rely on it).
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DS4S-AI-11 Evidence - Audit Replay (DDV)</title>
+
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://d3js.org/d3-hexbin.v0.2.min.js"></script>
+    <script src="../dist/ptx-ddv.js"></script>
+
+    <style>
+        body { font-family: Arial, sans-serif; margin: 24px; color: #222; max-width: 840px; }
+        h1 { font-size: 22px; margin-bottom: 4px; }
+        h2 { font-size: 17px; margin: 0 0 8px; }
+        .intro { color: #555; }
+        .step { border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin-top: 16px; }
+        .ddv { border: 1px dashed #bbb; min-height: 120px; margin: 8px 0; }
+        .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-weight: bold; color: #fff; }
+        .PASS { background: #1b7f3b; }
+        .FAIL { background: #b3261e; }
+        .PENDING { background: #888; }
+        pre { background: #f6f8fa; padding: 10px; border-radius: 6px; font-size: 12px; overflow: auto; max-height: 280px; }
+        .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+        .toolbar a { font-size: 13px; }
+        .hint { font-size: 13px; color: #666; }
+    </style>
+</head>
+<body>
+
+<h1>DS4S-AI-11 &mdash; Auditability &amp; View Reproducibility</h1>
+<p class="intro">
+    DDV renders deterministically from the data payload and <code>rules.json</code>.
+    The host stores both as an evidence record, so a reviewer can regenerate the exact
+    view the end user saw and verify it on demand.
+</p>
+
+<!-- Step 1: what the end user saw -->
+<div class="step">
+    <h2>Step 1 &middot; Host: view shown to the end user</h2>
+    <div class="ddv" id="ddv-user"></div>
+    <div class="toolbar">
+        <span class="hint">Evidence record stored in host storage (<code>localStorage</code>):</span>
+        <span id="record-links"></span>
+    </div>
+    <pre id="record">Rendering...</pre>
+</div>
+
+<!-- Step 2: reviewer replay -->
+<div class="step">
+    <h2>Step 2 &middot; Reviewer / Audit Replay <span id="badge" class="badge PENDING">NOT RUN</span></h2>
+    <div class="toolbar">
+        <button id="btn-replay" class="btn btn-primary btn-sm">Reviewer / Audit Replay</button>
+        <button id="btn-tamper" class="btn btn-outline-danger btn-sm">Simulate tampered rules.json</button>
+        <button id="btn-reset" class="btn btn-outline-secondary btn-sm">Reset evidence</button>
+        <label class="btn btn-outline-secondary btn-sm mb-0">
+            Load evidence record file&hellip;
+            <input id="file-input" type="file" accept="application/json" hidden>
+        </label>
+    </div>
+    <div class="ddv" id="ddv-reviewer"></div>
+    <div class="toolbar"><span id="report-links"></span></div>
+    <pre id="report">Click "Reviewer / Audit Replay" to regenerate the view from the stored evidence.</pre>
+</div>
+
+<script>
+const STORAGE_KEY = "ds4s-evidence/AI-11";
+
+// ---------------------------------------------------------------------------
+// Synthetic AI output payload and the active rules.json (DDV declarative format)
+// ---------------------------------------------------------------------------
+const aiOutputPayload = {
+    data: {
+        nodes: [
+            { id: 1, label: "Data Analysis",      value: 120, group: 1 },
+            { id: 2, label: "Python",             value: 90,  group: 1 },
+            { id: 3, label: "SQL",                value: 70,  group: 1 },
+            { id: 4, label: "Data Visualization", value: 60,  group: 1 },
+            { id: 5, label: "Machine Learning",   value: 80,  group: 2 },
+            { id: 6, label: "Cloud Computing",    value: 50,  group: 2 },
+            { id: 7, label: "MLOps",              value: 40,  group: 2 },
+        ],
+        edges: [
+            { from: 1, to: 2 }, { from: 2, to: 1 },
+            { from: 1, to: 3 }, { from: 3, to: 1 },
+            { from: 1, to: 4 }, { from: 4, to: 1 },
+            { from: 2, to: 5 }, { from: 5, to: 2 },
+            { from: 5, to: 7 }, { from: 7, to: 5 },
+            { from: 6, to: 7 }, { from: 7, to: 6 },
+        ],
+        legends: {
+            "1": "Current skills",
+            "2": "Recommended skills to develop",
+        },
+    },
+};
+
+// rules.pass.json: the payload is NOT embedded; DDV receives it at render time.
+const activeRules = {
+    visuals: [{
+        type: "HexagonMap",
+        title: "Recommended Learning Paths",
+        subtitle: "AI Transparency Notice: Generated automatically by Headai skill-matching AI.",
+        buttonTitle: "Skills",
+        properties: { figSize: 50 },
+    }],
+    properties: { width: 760, height: 520, subtitleHeight: 26, fontSize: 14, fontFamily: "Arial", showButtons: false },
+};
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+async function sha256(text) {
+    const bytes = new TextEncoder().encode(text);
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+// Render rules + payload with DDV and return the hash of the produced HTML/SVG.
+async function renderWithDDV(rules, payload, containerId) {
+    const container = document.getElementById(containerId);
+    container.innerHTML = "";
+    const renderRules = structuredClone(rules); // keep the stored artifact untouched
+    renderRules.visuals.forEach(visual => { visual.data = structuredClone(payload); });
+
+    const visualization = new ddv.visualizers.VisualizationSeries(renderRules);
+    visualization.attachOn("#" + containerId);
+    await visualization.refresh();
+    return sha256(container.innerHTML);
+}
+
+function downloadLink(fileName, object) {
+    const blob = new Blob([JSON.stringify(object, null, 2)], { type: "application/json" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = fileName;
+    link.textContent = "Download " + fileName;
+    link.style.marginRight = "12px";
+    return link;
+}
+
+function setLinks(elementId, files) {
+    const target = document.getElementById(elementId);
+    target.innerHTML = "";
+    files.forEach(([name, object]) => target.append(downloadLink(name, object)));
+}
+
+// ---------------------------------------------------------------------------
+// Step 1 - Host renders the view and stores the evidence record
+// ---------------------------------------------------------------------------
+async function createEvidenceRecord() {
+    const renderedViewSha256 = await renderWithDDV(activeRules, aiOutputPayload, "ddv-user");
+    const record = {
+        evidenceId: "ddv-" + Date.now(),
+        createdAt: new Date().toISOString(),
+        buildingBlock: "Distributed Data Visualizer (DDV)",
+        ddvVersion: ddv.version,
+        rule: "DS4S-AI-11",
+        storedRulesArtifact: "evidence/rules.pass.json",
+        rules: structuredClone(activeRules),
+        payload: structuredClone(aiOutputPayload),
+        sha256: {
+            rules: await sha256(JSON.stringify(activeRules)),
+            payload: await sha256(JSON.stringify(aiOutputPayload)),
+            renderedView: renderedViewSha256,
+        },
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(record));
+    showRecord(record);
+    return record;
+}
+
+function showRecord(record) {
+    const summary = { ...record, payload: "(" + record.payload.data.nodes.length + " nodes, see download)" };
+    document.getElementById("record").textContent = JSON.stringify(summary, null, 2);
+    setLinks("record-links", [
+        ["evidence-record.json", record],
+        ["rules.pass.json", record.rules],
+        ["ai_output.sample.json", record.payload],
+    ]);
+}
+
+// ---------------------------------------------------------------------------
+// Step 2 - Reviewer / Audit Replay
+// ---------------------------------------------------------------------------
+async function auditReplay(record) {
+    record = record || JSON.parse(localStorage.getItem(STORAGE_KEY));
+
+    // (a) Integrity: stored artifacts are the ones that were hashed when the user saw the view.
+    const rulesIntact = await sha256(JSON.stringify(record.rules)) === record.sha256.rules;
+    const payloadIntact = await sha256(JSON.stringify(record.payload)) === record.sha256.payload;
+
+    // (b) Reproducibility: regenerate the view from the stored artifacts and compare.
+    const regeneratedViewSha256 = await renderWithDDV(record.rules, record.payload, "ddv-reviewer");
+    const viewIdentical = regeneratedViewSha256 === record.sha256.renderedView;
+
+    const passed = rulesIntact && payloadIntact && viewIdentical;
+    const report = {
+        buildingBlock: "Distributed Data Visualizer (DDV)",
+        ddvVersion: ddv.version,
+        rulesChecked: ["DS4S-AI-11"],
+        evidenceId: record.evidenceId,
+        storedRulesArtifact: record.storedRulesArtifact,
+        replayedAt: new Date().toISOString(),
+        rulesIntegrityVerified: rulesIntact,
+        payloadIntegrityVerified: payloadIntact,
+        originalViewSha256: record.sha256.renderedView,
+        regeneratedViewSha256: regeneratedViewSha256,
+        viewRegenerationVerified: viewIdentical,
+        status: passed ? "PASS" : "FAIL",
+    };
+
+    const badge = document.getElementById("badge");
+    badge.className = "badge " + report.status;
+    badge.textContent = report.status;
+    document.getElementById("report").textContent = JSON.stringify(report, null, 2);
+    setLinks("report-links", [["report.AI-11." + report.status.toLowerCase() + ".json", report]]);
+    console.log("[DS4S-AI-11]", report.status, report);
+    return report;
+}
+
+// Changes the stored rules.json without updating its hash (e.g. the AI notice is removed).
+function tamperStoredRules() {
+    const record = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    record.rules.visuals[0].subtitle = "Suggested courses based on current profile.";
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(record));
+    showRecord(record);
+    return auditReplay(record);
+}
+
+document.getElementById("btn-replay").onclick = () => auditReplay();
+document.getElementById("btn-tamper").onclick = () => tamperStoredRules();
+document.getElementById("btn-reset").onclick = async () => {
+    await createEvidenceRecord();
+    document.getElementById("ddv-reviewer").innerHTML = "";
+    document.getElementById("badge").className = "badge PENDING";
+    document.getElementById("badge").textContent = "NOT RUN";
+    document.getElementById("report").textContent = "Evidence reset. Click \"Reviewer / Audit Replay\".";
+    document.getElementById("report-links").innerHTML = "";
+};
+document.getElementById("file-input").onchange = async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    const record = JSON.parse(await file.text());
+    showRecord(record);
+    await auditReplay(record);
+    event.target.value = "";
+};
+
+createEvidenceRecord();
+</script>
+</body>
+</html>

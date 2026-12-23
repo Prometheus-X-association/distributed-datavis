@@ -1,0 +1,206 @@
+<!--
+  DS4Skills Rulebook demo - DS4S-AI-09 (AI Transparency Notice)
+
+  Renders one synthetic AI output with DDV using two rules.json configurations
+  and runs an automated check that verifies an AI transparency notice is present
+  in the configuration AND in the rendered view.
+
+  Note: no <!DOCTYPE> on purpose. Like the pages in test/, DDV v0.5.x expects
+  quirks mode (unitless sizes and the subtitle selector rely on it).
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DS4S-AI-09 Evidence - AI Transparency Notice (DDV)</title>
+
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://d3js.org/d3-hexbin.v0.2.min.js"></script>
+    <script src="../dist/ptx-ddv.js"></script>
+
+    <style>
+        body { font-family: Arial, sans-serif; margin: 24px; color: #222; }
+        h1 { font-size: 22px; margin-bottom: 4px; }
+        .intro { color: #555; max-width: 900px; }
+        .cases { display: flex; flex-direction: column; gap: 24px; margin-top: 16px; max-width: 800px; }
+        .case { border: 1px solid #ddd; border-radius: 8px; padding: 16px; }
+        .case h2 { font-size: 17px; margin: 0 0 8px; }
+        .ddv { border: 1px dashed #bbb; min-height: 200px; }
+        .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-weight: bold; color: #fff; }
+        .PASS { background: #1b7f3b; }
+        .FAIL { background: #b3261e; }
+        .PENDING { background: #888; }
+        pre { background: #f6f8fa; padding: 10px; border-radius: 6px; font-size: 12px; overflow: auto; max-height: 260px; }
+        .actions a { margin-right: 12px; font-size: 13px; }
+    </style>
+</head>
+<body>
+
+<h1>DS4S-AI-09 &mdash; AI Transparency Notice</h1>
+<p class="intro">
+    The same synthetic AI recommendation payload is rendered with DDV using two
+    <code>rules.json</code> configurations. The automated notice checker inspects
+    (1) the <code>rules.json</code> title/subtitle and (2) the rendered DDV DOM, and
+    produces an evidence report: <b>PASS</b> when an AI transparency notice is shown,
+    <b>FAIL</b> (missing-notice violation) otherwise.
+</p>
+
+<div class="cases">
+    <div class="case" id="case-pass">
+        <h2>Compliant: rules.pass.json <span class="badge PENDING">RUNNING</span></h2>
+        <div class="ddv" id="ddv-pass"></div>
+        <h3>Check report</h3>
+        <pre class="report">Running...</pre>
+        <div class="actions"></div>
+    </div>
+    <div class="case" id="case-fail">
+        <h2>Non-compliant: rules.fail.json <span class="badge PENDING">RUNNING</span></h2>
+        <div class="ddv" id="ddv-fail"></div>
+        <h3>Check report</h3>
+        <pre class="report">Running...</pre>
+        <div class="actions"></div>
+    </div>
+</div>
+
+<script>
+// ---------------------------------------------------------------------------
+// 1. Synthetic AI output payload (skill-gap analysis from a skill-matching AI)
+// ---------------------------------------------------------------------------
+const aiOutputPayload = {
+    data: {
+        nodes: [
+            { id: 1, label: "Data Analysis",      value: 120, group: 1 },
+            { id: 2, label: "Python",             value: 90,  group: 1 },
+            { id: 3, label: "SQL",                value: 70,  group: 1 },
+            { id: 4, label: "Data Visualization", value: 60,  group: 1 },
+            { id: 5, label: "Machine Learning",   value: 80,  group: 2 },
+            { id: 6, label: "Cloud Computing",    value: 50,  group: 2 },
+            { id: 7, label: "MLOps",              value: 40,  group: 2 },
+        ],
+        edges: [
+            { from: 1, to: 2 }, { from: 2, to: 1 },
+            { from: 1, to: 3 }, { from: 3, to: 1 },
+            { from: 1, to: 4 }, { from: 4, to: 1 },
+            { from: 2, to: 5 }, { from: 5, to: 2 },
+            { from: 5, to: 7 }, { from: 7, to: 5 },
+            { from: 6, to: 7 }, { from: 7, to: 6 },
+        ],
+        legends: {
+            "1": "Current skills",
+            "2": "Recommended skills to develop",
+        },
+    },
+};
+
+// ---------------------------------------------------------------------------
+// 2. Two rules.json configurations (DDV declarative format)
+// ---------------------------------------------------------------------------
+function buildRules(subtitle) {
+    return {
+        visuals: [{
+            type: "HexagonMap",
+            title: "Recommended Learning Paths",
+            subtitle: subtitle,
+            buttonTitle: "Skills",
+            data: aiOutputPayload,
+            properties: { figSize: 50 },
+        }],
+        properties: { width: 760, height: 520, subtitleHeight: 26, fontSize: 14, fontFamily: "Arial", showButtons: false },
+    };
+}
+
+const configs = {
+    "rules.pass.json": buildRules("AI Transparency Notice: Generated automatically by Headai skill-matching AI."),
+    "rules.fail.json": buildRules("Suggested courses based on current profile."),
+};
+
+// ---------------------------------------------------------------------------
+// 3. Automated notice checker (DS4S-AI-09)
+// ---------------------------------------------------------------------------
+// A notice counts when the text is non-empty and explicitly discloses AI.
+const AI_NOTICE_PATTERN = /\b(AI|artificial intelligence)\b/i;
+
+function hasAiNotice(text) {
+    return typeof text === "string" && text.trim() !== "" && AI_NOTICE_PATTERN.test(text);
+}
+
+// (a) Static check over rules.json: every visual must disclose AI in title or subtitle.
+function checkRulesJson(rules) {
+    return rules.visuals.map((visual, index) => ({
+        visualIndex: index,
+        title: visual.title || "",
+        subtitle: visual.subtitle || "",
+        noticeFound: hasAiNotice(visual.title) || hasAiNotice(visual.subtitle),
+    }));
+}
+
+// (b) Runtime check over the DOM rendered by DDV: the notice must be visible to the end user.
+function checkRenderedView(container) {
+    const textOf = (selector) => (container.querySelector(selector)?.textContent || "").trim();
+    const renderedTitle = textOf(".visualTitle .visualMainTitle");
+    const renderedSubtitle = textOf(".visualTitle .visualSubTitle");
+    return {
+        renderedTitle: renderedTitle,
+        renderedSubtitle: renderedSubtitle,
+        svgRendered: container.querySelector("svg") !== null,
+        noticeFound: hasAiNotice(renderedTitle) || hasAiNotice(renderedSubtitle),
+    };
+}
+
+async function runCase(configName, caseId, ddvId) {
+    const rules = configs[configName];
+    const box = document.getElementById(caseId);
+    const container = document.getElementById(ddvId);
+
+    // Render with DDV (a copy is passed because DDV may enrich the rules object).
+    const visualization = new ddv.visualizers.VisualizationSeries(structuredClone(rules));
+    visualization.attachOn("#" + ddvId);
+    await visualization.refresh();
+
+    const configCheck = checkRulesJson(rules);
+    const domCheck = checkRenderedView(container);
+    const aiNoticePresent = configCheck.every(c => c.noticeFound) && domCheck.noticeFound;
+
+    const report = {
+        buildingBlock: "Distributed Data Visualizer (DDV)",
+        ddvVersion: ddv.version,
+        rulesChecked: ["DS4S-AI-09"],
+        configChecked: configName,
+        checkedAt: new Date().toISOString(),
+        rulesJsonCheck: configCheck,
+        renderedViewCheck: domCheck,
+        aiNoticePresent: aiNoticePresent,
+        violations: aiNoticePresent ? [] : ["MISSING_AI_TRANSPARENCY_NOTICE"],
+        status: aiNoticePresent ? "PASS" : "FAIL",
+    };
+
+    // Show result and offer the evidence files for download.
+    const badge = box.querySelector(".badge");
+    badge.className = "badge " + report.status;
+    badge.textContent = report.status;
+    box.querySelector(".report").textContent = JSON.stringify(report, null, 2);
+
+    const reportName = "report.AI-09." + configName.replace("rules.", "").replace(".json", "") + ".json";
+    const actions = box.querySelector(".actions");
+    actions.append(downloadLink(configName, rules));
+    actions.append(downloadLink("ai_output.sample.json", aiOutputPayload));
+    actions.append(downloadLink(reportName, report));
+
+    console.log("[DS4S-AI-09]", configName, report.status, report);
+    return report;
+}
+
+function downloadLink(fileName, object) {
+    const blob = new Blob([JSON.stringify(object, null, 2)], { type: "application/json" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = fileName;
+    link.textContent = "Download " + fileName;
+    return link;
+}
+
+runCase("rules.pass.json", "case-pass", "ddv-pass");
+runCase("rules.fail.json", "case-fail", "ddv-fail");
+</script>
+</body>
+</html>
